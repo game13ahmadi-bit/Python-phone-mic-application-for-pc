@@ -1,0 +1,13 @@
+# Gradle / Android Studio
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Python receiver
+windows/.venv/
+windows/__pycache__/
+*.py[cod]
