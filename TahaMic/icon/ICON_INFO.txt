@@ -1,0 +1,1 @@
+TahaMic launcher icon supplied by the user. RGBA 432x432 raw pixel payload in tahamic_icon_foreground.png.b64. tools/prepare_icon.py expands it to PNG.
