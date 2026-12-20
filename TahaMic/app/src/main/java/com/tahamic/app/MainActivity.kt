@@ -66,7 +66,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(24), dp(28), dp(24), dp(30))
         }
-        scroll.addView(root, ScrollView.LayoutParams(-1, -2))
+        scroll.addView(root, ViewGroup.LayoutParams(-1, -2))
 
         val logo = ImageView(this).apply {
             setImageResource(R.mipmap.ic_launcher)
