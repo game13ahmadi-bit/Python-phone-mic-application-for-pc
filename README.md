@@ -1,10 +1,40 @@
-# TahaMic
+# TahaMic 🎙️
 
-Android phone microphone streaming to a Windows PC over a local hotspot.
+Turn an Android phone into a wireless microphone for a Windows PC over your phone's hotspot.
 
-- Android app: Kotlin
-- Windows receiver: Python + sounddevice
-- Local-only TCP audio stream and UDP automatic discovery
-- No pairing key, token, certificate, or internet connection
+## Project layout
 
-The full source bundle and GitHub Actions build workflow are included in this repository. See `TahaMic/README_FA.md` for Persian setup instructions.
+- `TahaMic/app`: Android application (Kotlin)
+- `TahaMic/windows`: Python audio receiver for Windows
+- `TahaMic/tools`: build-time icon preparation
+- `.github/workflows/build-tahamic-android.yml`: GitHub Actions APK build
+
+## Key features
+
+- Local hotspot connection; no internet required during use
+- No pairing key, token, password, or locally installed certificate
+- Automatic PC discovery over UDP, with manual IP entry as fallback
+- PCM mono audio, 48 kHz, 16-bit, streamed over TCP
+- VB-CABLE output support for use as a Windows microphone input
+
+## Build the Android APK
+
+Open the **Actions** tab and run **Build TahaMic Android APK**, or push changes under `TahaMic/`. Download the `TahaMic-Android-debug` artifact from the completed workflow run.
+
+The workflow uses Java 17, Android SDK 35, and Gradle 8.9.
+
+## Windows receiver
+
+Install Python 3.10+ and VB-CABLE, then run:
+
+```bat
+TahaMic\windows\start_windows.bat
+```
+
+The launcher creates a virtual environment and installs the receiver's Python dependencies.
+
+## Important network note
+
+This app is designed for a trusted private hotspot. The local audio connection intentionally has no authentication or encryption: devices already on the same network may be able to reach the receiver. Do not expose the receiver ports to public networks.
+
+See [the Persian setup guide](TahaMic/README_FA.md) for detailed instructions.
