@@ -11,7 +11,7 @@ Turn an Android phone into a wireless microphone for a Windows PC over your phon
 
 ## Key features
 
-- Local hotspot connection; no internet required during use
+- Local hotspot/Wi-Fi connection or USB connection through ADB reverse; no internet required during use
 - No pairing key, token, password, or locally installed certificate
 - Automatic PC discovery over UDP, with manual IP entry as fallback
 - PCM mono audio, 48 kHz, 16-bit, streamed over TCP
@@ -31,7 +31,7 @@ Install Python 3.10+ and VB-CABLE, then run:
 TahaMic\windows\start_windows.bat
 ```
 
-The launcher creates a virtual environment and installs the receiver's Python dependencies.
+The launcher creates a virtual environment and installs the receiver's Python dependencies. For USB mode, enable USB debugging, authorize the phone, and run TahaMic/windows/start_usb.bat; it creates an ADB reverse tunnel on TCP port 8875.
 
 ## Important network note
 
