@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var connectButton: Button
     private lateinit var stopButton: Button
     private var waitingForPermission = false
+    private var waitingForUsbPermission = false
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -107,9 +108,13 @@ class MainActivity : Activity() {
         card.addView(discoverButton, fullWidth(dp(52)))
         discoverButton.setOnClickListener { discoverPc() }
 
-        connectButton = button("اتصال و شروع میکروفون", Color.rgb(37, 112, 190), Color.WHITE)
+        connectButton = button("اتصال از طریق شبکه و شروع میکروفون", Color.rgb(37, 112, 190), Color.WHITE)
         card.addView(connectButton, fullWidth(dp(54)).apply { topMargin = dp(12) })
         connectButton.setOnClickListener { requestMicAndStart() }
+
+        val usbButton = button("اتصال از طریق USB Debugging", Color.rgb(34, 128, 104), Color.WHITE)
+        card.addView(usbButton, fullWidth(dp(54)).apply { topMargin = dp(10) })
+        usbButton.setOnClickListener { requestUsbMicAndStart() }
 
         stopButton = button("توقف میکروفون", Color.rgb(83, 47, 54), Color.rgb(255, 220, 220))
         card.addView(stopButton, fullWidth(dp(50)).apply { topMargin = dp(10) })
@@ -149,6 +154,17 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun requestUsbMicAndStart() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            waitingForPermission = true
+            waitingForUsbPermission = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            return
+        }
+        waitingForUsbPermission = false
+        startStreaming("127.0.0.1")
+    }
+
     private fun requestMicAndStart() {
         val host = ipField.text.toString().trim()
         if (host.isBlank()) {
@@ -157,9 +173,11 @@ class MainActivity : Activity() {
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             waitingForPermission = true
+            waitingForUsbPermission = false
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
             return
         }
+        waitingForUsbPermission = false
         startStreaming(host)
     }
 
@@ -168,7 +186,7 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_MIC && waitingForPermission) {
             waitingForPermission = false
             if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                requestMicAndStart()
+                if (waitingForUsbPermission) requestUsbMicAndStart() else requestMicAndStart()
             } else {
                 setStatus("مجوز میکروفون داده نشد.")
             }
