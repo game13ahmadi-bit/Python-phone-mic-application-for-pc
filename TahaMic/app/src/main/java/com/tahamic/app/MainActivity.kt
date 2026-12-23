@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         }
         root.addView(card, LinearLayout.LayoutParams(-1, -2))
         card.addView(text("اتصال به کامپیوتر", 18, Color.WHITE, true))
-        card.addView(text("گوشی و کامپیوتر باید به یک هات‌اسپات متصل باشند.", 13, Color.rgb(174, 190, 205)).apply {
+        card.addView(text("می‌توانی از Wi-Fi/هات‌اسپات یا کابل USB با USB Debugging استفاده کنی.", 13, Color.rgb(174, 190, 205)).apply {
             setPadding(0, dp(7), 0, dp(15))
         })
 
