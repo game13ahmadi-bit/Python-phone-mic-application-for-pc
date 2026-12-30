@@ -198,7 +198,7 @@ async def run_bluetooth_rfcomm_server(stream, playback_lock, stop_event) -> None
 
     event_token = listener.add_connection_received(on_connection_received)
     try:
-        await listener.bind_service_name_async(
+        await listener.bind_service_name_with_protection_level_async(
             provider.service_id.as_string(),
             SocketProtectionLevel.BLUETOOTH_ENCRYPTION_WITH_AUTHENTICATION,
         )
