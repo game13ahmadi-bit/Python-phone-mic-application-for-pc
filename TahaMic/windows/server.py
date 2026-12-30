@@ -199,7 +199,7 @@ async def run_bluetooth_rfcomm_server(stream, playback_lock, stop_event) -> None
     try:
         await listener.bind_service_name_async(
             provider.service_id.as_string(),
-            SocketProtectionLevel.bluetooth_encryption_with_authentication,
+            SocketProtectionLevel.BLUETOOTH_ENCRYPTION_WITH_AUTHENTICATION,
         )
         # Advertise the SPP service without making the whole PC radio discoverable.
         provider.start_advertising(listener, False)
