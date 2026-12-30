@@ -8,6 +8,7 @@ import asyncio
 import socket
 import sys
 import threading
+import traceback
 from typing import Optional
 
 import numpy as np
@@ -201,8 +202,9 @@ async def run_bluetooth_rfcomm_server(stream, playback_lock, stop_event) -> None
             provider.service_id.as_string(),
             SocketProtectionLevel.BLUETOOTH_ENCRYPTION_WITH_AUTHENTICATION,
         )
-        # Advertise the SPP service without making the whole PC radio discoverable.
-        provider.start_advertising(listener, False)
+        # Use the one-argument overload supported by the PyWinRT 3.x projection.
+        # The two-argument overload is exposed under a distinct projected name in 3.x.
+        provider.start_advertising(listener)
         print(f"Bluetooth Classic RFCOMM ready (SPP UUID {BLUETOOTH_SPP_UUID}).")
 
         while not stop_event.is_set():
@@ -244,6 +246,7 @@ def bluetooth_rfcomm_thread(stream, playback_lock, stop_event) -> None:
         print(f"Bluetooth support could not load its Windows components: {exc}")
     except Exception as exc:
         print(f"Bluetooth RFCOMM could not start: {exc}")
+        traceback.print_exc()
         print("Check that Bluetooth is enabled and that this PC has a working Bluetooth adapter.")
 
 
