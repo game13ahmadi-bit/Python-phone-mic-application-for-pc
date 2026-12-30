@@ -145,7 +145,7 @@ async def handle_bluetooth_client(client, stream, playback_lock, stop_event) -> 
     received = 0
     try:
         reader = DataReader(client.input_stream)
-        reader.input_stream_options = InputStreamOptions.partial
+        reader.input_stream_options = InputStreamOptions.PARTIAL
         print("Bluetooth phone connected.")
         while not stop_event.is_set():
             try:
