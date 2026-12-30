@@ -2,6 +2,8 @@ package com.tahamic.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -12,8 +14,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -27,10 +29,9 @@ class MainActivity : Activity() {
     private lateinit var ipField: EditText
     private lateinit var statusText: TextView
     private lateinit var discoverButton: Button
-    private lateinit var connectButton: Button
-    private lateinit var stopButton: Button
     private var waitingForPermission = false
     private var waitingForUsbPermission = false
+    private var pendingBluetoothAddress: String? = null
 
     private val statusReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -88,7 +89,7 @@ class MainActivity : Activity() {
         }
         root.addView(card, LinearLayout.LayoutParams(-1, -2))
         card.addView(text("اتصال به کامپیوتر", 18, Color.WHITE, true))
-        card.addView(text("می‌توانی از Wi-Fi/هات‌اسپات یا کابل USB با USB Debugging استفاده کنی.", 13, Color.rgb(174, 190, 205)).apply {
+        card.addView(text("از Wi-Fi/هات‌اسپات، کابل USB یا بلوتوث کلاسیک استفاده کن.", 13, Color.rgb(174, 190, 205)).apply {
             setPadding(0, dp(7), 0, dp(15))
         })
 
@@ -108,15 +109,19 @@ class MainActivity : Activity() {
         card.addView(discoverButton, fullWidth(dp(52)))
         discoverButton.setOnClickListener { discoverPc() }
 
-        connectButton = button("اتصال از طریق شبکه و شروع میکروفون", Color.rgb(37, 112, 190), Color.WHITE)
-        card.addView(connectButton, fullWidth(dp(54)).apply { topMargin = dp(12) })
-        connectButton.setOnClickListener { requestMicAndStart() }
+        val networkButton = button("اتصال از طریق شبکه و شروع میکروفون", Color.rgb(37, 112, 190), Color.WHITE)
+        card.addView(networkButton, fullWidth(dp(54)).apply { topMargin = dp(12) })
+        networkButton.setOnClickListener { requestMicAndStart() }
 
         val usbButton = button("اتصال از طریق USB Debugging", Color.rgb(34, 128, 104), Color.WHITE)
         card.addView(usbButton, fullWidth(dp(54)).apply { topMargin = dp(10) })
         usbButton.setOnClickListener { requestUsbMicAndStart() }
 
-        stopButton = button("توقف میکروفون", Color.rgb(83, 47, 54), Color.rgb(255, 220, 220))
+        val bluetoothButton = button("اتصال از طریق بلوتوث", Color.rgb(76, 91, 166), Color.WHITE)
+        card.addView(bluetoothButton, fullWidth(dp(54)).apply { topMargin = dp(10) })
+        bluetoothButton.setOnClickListener { requestBluetoothMic() }
+
+        val stopButton = button("توقف میکروفون", Color.rgb(83, 47, 54), Color.rgb(255, 220, 220))
         card.addView(stopButton, fullWidth(dp(50)).apply { topMargin = dp(10) })
         stopButton.setOnClickListener { stopStreaming() }
 
@@ -129,7 +134,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(5), 0, dp(12))
         })
-        root.addView(text("ارتباط محلی و بدون رمز است. فقط به هات‌اسپات خودت وصل باش.", 12, Color.rgb(136, 151, 166)).apply {
+        root.addView(text("برای بلوتوث، ابتدا گوشی و کامپیوتر را از تنظیمات سیستم Pair کن.", 12, Color.rgb(136, 151, 166)).apply {
             gravity = Gravity.CENTER
         })
 
@@ -155,6 +160,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestUsbMicAndStart() {
+        pendingBluetoothAddress = null
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             waitingForPermission = true
             waitingForUsbPermission = true
@@ -166,6 +172,7 @@ class MainActivity : Activity() {
     }
 
     private fun requestMicAndStart() {
+        pendingBluetoothAddress = null
         val host = ipField.text.toString().trim()
         if (host.isBlank()) {
             Toast.makeText(this, "اول کامپیوتر را پیدا کن یا IP آن را وارد کن.", Toast.LENGTH_LONG).show()
@@ -181,30 +188,129 @@ class MainActivity : Activity() {
         startStreaming(host)
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_MIC && waitingForPermission) {
-            waitingForPermission = false
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                if (waitingForUsbPermission) requestUsbMicAndStart() else requestMicAndStart()
-            } else {
-                setStatus("مجوز میکروفون داده نشد.")
-            }
+    private fun requestBluetoothMic() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), REQUEST_BLUETOOTH)
+            return
         }
+        showPairedBluetoothDevices()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun showPairedBluetoothDevices() {
+        val adapter = BluetoothAdapter.getDefaultAdapter()
+        if (adapter == null) {
+            Toast.makeText(this, "این گوشی از بلوتوث پشتیبانی نمی‌کند.", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val isEnabled = try { adapter.isEnabled } catch (_: SecurityException) { false }
+        if (!isEnabled) {
+            showBluetoothSettingsDialog("بلوتوث گوشی خاموش است. ابتدا آن را روشن کن.")
+            return
+        }
+
+        val devices = try {
+            adapter.bondedDevices.toList().sortedBy { it.name ?: it.address }
+        } catch (_: SecurityException) {
+            emptyList()
+        }
+
+        if (devices.isEmpty()) {
+            showBluetoothSettingsDialog("کامپیوتر هنوز با گوشی Pair نشده است. ابتدا از تنظیمات بلوتوث ویندوز و گوشی، دو دستگاه را Pair کن.")
+            return
+        }
+
+        val labels = devices.map { device ->
+            "${device.name ?: "دستگاه بلوتوث"}  ·  ${device.address}"
+        }.toTypedArray()
+
+        AlertDialog.Builder(this)
+            .setTitle("کامپیوتر Pair‌شده را انتخاب کن")
+            .setItems(labels) { _, index ->
+                startBluetoothMicForAddress(devices[index].address)
+            }
+            .setNegativeButton("لغو", null)
+            .show()
+    }
+
+    private fun showBluetoothSettingsDialog(message: String) {
+        AlertDialog.Builder(this)
+            .setMessage(message)
+            .setPositiveButton("تنظیمات بلوتوث") { _, _ ->
+                startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+            }
+            .setNegativeButton("بعداً", null)
+            .show()
+    }
+
+    private fun startBluetoothMicForAddress(address: String) {
+        waitingForUsbPermission = false
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingBluetoothAddress = address
+            waitingForPermission = true
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
+            return
+        }
+        startBluetoothStreaming(address)
     }
 
     private fun startStreaming(host: String) {
         val intent = Intent(this, AudioCaptureService::class.java).apply {
             action = AudioCaptureService.ACTION_START
             putExtra(AudioCaptureService.EXTRA_HOST, host)
+            putExtra(AudioCaptureService.EXTRA_TRANSPORT, AudioCaptureService.TRANSPORT_TCP)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
         setStatus("در حال اتصال به $host …")
     }
 
+    private fun startBluetoothStreaming(address: String) {
+        val intent = Intent(this, AudioCaptureService::class.java).apply {
+            action = AudioCaptureService.ACTION_START
+            putExtra(AudioCaptureService.EXTRA_TRANSPORT, AudioCaptureService.TRANSPORT_BLUETOOTH)
+            putExtra(AudioCaptureService.EXTRA_BLUETOOTH_ADDRESS, address)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(intent) else startService(intent)
+        setStatus("در حال اتصال از طریق بلوتوث…")
+    }
+
     private fun stopStreaming() {
         startService(Intent(this, AudioCaptureService::class.java).setAction(AudioCaptureService.ACTION_STOP))
         setStatus("درخواست توقف ارسال صدا…")
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+
+        if (requestCode == REQUEST_BLUETOOTH) {
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                showPairedBluetoothDevices()
+            } else {
+                setStatus("مجوز بلوتوث داده نشد.")
+            }
+            return
+        }
+
+        if (requestCode == REQUEST_MIC && waitingForPermission) {
+            waitingForPermission = false
+            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                val bluetoothAddress = pendingBluetoothAddress
+                if (bluetoothAddress != null) {
+                    pendingBluetoothAddress = null
+                    startBluetoothStreaming(bluetoothAddress)
+                } else if (waitingForUsbPermission) {
+                    requestUsbMicAndStart()
+                } else {
+                    requestMicAndStart()
+                }
+            } else {
+                pendingBluetoothAddress = null
+                setStatus("مجوز میکروفون داده نشد.")
+            }
+        }
     }
 
     private fun setStatus(message: String) {
@@ -235,5 +341,8 @@ class MainActivity : Activity() {
     private fun fullWidth(height: Int) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height)
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    companion object { private const val REQUEST_MIC = 2001 }
+    companion object {
+        private const val REQUEST_MIC = 2001
+        private const val REQUEST_BLUETOOTH = 2002
+    }
 }
